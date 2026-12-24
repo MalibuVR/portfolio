@@ -139,31 +139,30 @@
           </ul>
         </div>
 
-        <div class="broadcast-visual" role="img" aria-label="Abstrakte Broadcast-Regie mit Monitorwand und Replay-Controller">
+        <div class="broadcast-visual" role="group" aria-label="Interaktives Replay-Pult" data-replay-desk>
           <div class="monitor-wall">
-            <div class="monitor is-live">
-              <span>LIVE</span>
-            </div>
-            <div class="monitor is-replay">
-              <span>REPLAY A</span>
-            </div>
-            <div class="monitor is-program">
-              <span>PGM</span>
-            </div>
-            <div class="monitor is-preview">
-              <span>PREVIEW</span>
-            </div>
+            <div class="monitor is-live" data-screen="live"><span>LIVE</span></div>
+            <div class="monitor is-replay" data-screen="replay"><span>REPLAY A</span></div>
+            <div class="monitor is-program" data-screen="program"><span>PGM</span></div>
+            <div class="monitor is-preview" data-screen="preview"><span>PREVIEW</span></div>
           </div>
           <div class="replay-desk">
-            <div class="jog-wheel" aria-hidden="true"></div>
-            <div class="desk-controls" aria-hidden="true">
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
+            <p class="desk-status"><strong data-air>Live auf Sendung</strong><span data-offset></span></p>
+            <div class="jog-wheel" data-wheel role="slider" tabindex="0" aria-label="Jog-Rad: Replay vor- und zurückspulen" aria-valuemin="-1000" aria-valuemax="0" aria-valuenow="0"></div>
+            <div class="desk-keys">
+              <button type="button" data-goal>Letztes Tor</button>
+              <button type="button" data-play>Abspielen</button>
+              <button type="button" class="key-take" data-take>Auf Sendung</button>
             </div>
+            <div class="desk-speeds" role="group" aria-label="Geschwindigkeit">
+              <button type="button" data-speed="0.33" aria-pressed="false">33&nbsp;%</button>
+              <button type="button" data-speed="0.5" aria-pressed="true">50&nbsp;%</button>
+              <button type="button" data-speed="1" aria-pressed="false">100&nbsp;%</button>
+            </div>
+          </div>
+          <div class="desk-hint">
+            <p>Dreh am Jog-Rad, wähl die Slomo und gib das Replay auf Sendung.</p>
+            <button type="button" data-freeze>Animation anhalten</button>
           </div>
         </div>
       </section>
@@ -208,6 +207,7 @@
               EVS-Workflows für Slomos, Highlight-Clips, schnelle Wiederholungen
               und sichere Abläufe in Live-Sport- und Event-Regien.
             </p>
+            <a class="card-link" href="#contact" data-request="EVS / Replay">Dafür anfragen</a>
           </article>
           <article class="service-card">
             <span class="card-index">02</span>
@@ -216,6 +216,7 @@
               Bildregie mit klarer Bildsprache, timingstarken Calls und ruhiger
               Führung in dynamischen Live-Produktionssituationen.
             </p>
+            <a class="card-link" href="#contact" data-request="Bildregie">Dafür anfragen</a>
           </article>
           <article class="service-card">
             <span class="card-index">03</span>
@@ -224,6 +225,7 @@
               Grafikoperator für Einblendungen, Scores, Bauchbinden und
               On-Air-Grafiken mit konzentriertem Blick auf Timing und Lesbarkeit.
             </p>
+            <a class="card-link" href="#contact" data-request="Grafik">Dafür anfragen</a>
           </article>
           <article class="service-card">
             <span class="card-index">04</span>
@@ -232,6 +234,7 @@
               Abstimmung von Abläufen, Signalwegen, Rollen und Showlogik vor
               dem ersten Take.
             </p>
+            <a class="card-link" href="#contact" data-request="Vorbereitung">Dafür anfragen</a>
           </article>
         </div>
       </section>
@@ -304,6 +307,30 @@
         </div>
       </section>
 
+      <section class="section reveal game-section" id="challenge">
+        <div class="section-heading">
+          <p class="eyebrow">Slomo-Challenge</p>
+          <h2>Erwischst du den Moment?</h2>
+          <p class="section-intro">Markiere das Bild, in dem der Puck die Torlinie überquert. Drei Angriffe, gemessen in Bildern bei 50 pro Sekunde.</p>
+        </div>
+        <div class="game" data-game>
+          <div class="game-screen">
+            <canvas role="img" aria-label="Animierte Eishockey-Szene von oben"></canvas>
+            <p class="game-message" data-game-message aria-live="polite">Drück Start</p>
+          </div>
+          <div class="game-panel">
+            <p class="game-status" data-game-status aria-live="polite">Bereit für drei Angriffe?</p>
+            <ol class="game-results" aria-label="Ergebnisse">
+              <li><span>Angriff 1</span><strong data-game-slot>–</strong></li>
+              <li><span>Angriff 2</span><strong data-game-slot>–</strong></li>
+              <li><span>Angriff 3</span><strong data-game-slot>–</strong></li>
+            </ol>
+            <button class="button button-primary game-button" type="button" data-game-button>Start</button>
+            <a class="game-link" href="#contact">Für die echte Sendung: Lukas anfragen</a>
+          </div>
+        </div>
+      </section>
+
       <section class="section reveal" id="references">
         <div class="section-heading">
           <p class="eyebrow">Referenzen</p>
@@ -362,9 +389,22 @@
               <label for="email">E-Mail</label>
               <input type="email" id="email" name="E-Mail" autocomplete="email" required>
             </div>
+            <fieldset class="form-chips">
+              <legend>Position</legend>
+              <div>
+                <label><input type="checkbox" name="Position" value="EVS / Replay"><span>EVS / Replay</span></label>
+                <label><input type="checkbox" name="Position" value="Bildregie"><span>Bildregie</span></label>
+                <label><input type="checkbox" name="Position" value="Grafik"><span>Grafik</span></label>
+                <label><input type="checkbox" name="Position" value="Vorbereitung"><span>Vorbereitung</span></label>
+              </div>
+            </fieldset>
+            <div class="form-group">
+              <label for="date">Produktionstag</label>
+              <input type="date" id="date" name="Datum">
+            </div>
             <div class="form-group">
               <label for="message">Nachricht</label>
-              <textarea id="message" name="Nachricht" rows="5" placeholder="Produktion, Datum, Ort und Position" required></textarea>
+              <textarea id="message" name="Nachricht" rows="5" placeholder="Produktion, Ort und Zeiten" required></textarea>
             </div>
             <button class="button button-primary" type="submit">Anfrage senden</button>
             <p class="contact-note">
@@ -450,5 +490,6 @@
     </footer>
 
     <script src="script.js"></script>
+    <script src="replay.js"></script>
   </body>
 </html>
