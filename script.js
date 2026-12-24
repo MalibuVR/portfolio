@@ -1,4 +1,19 @@
 const body = document.body;
+const text = document.documentElement.lang === "en"
+  ? {
+      openNav: "Open navigation",
+      closeNav: "Close navigation",
+      subject: "Enquiry from",
+      email: "Email",
+      status: "Opening your email app."
+    }
+  : {
+      openNav: "Navigation öffnen",
+      closeNav: "Navigation schließen",
+      subject: "Kontaktanfrage von",
+      email: "E-Mail",
+      status: "Dein E-Mail-Programm wird geöffnet."
+    };
 const navToggle = document.querySelector(".nav-toggle");
 const navLinks = document.querySelectorAll(".site-nav a");
 const year = document.querySelector("#year");
@@ -28,7 +43,7 @@ if (navToggle) {
   navToggle.addEventListener("click", () => {
     const isOpen = body.classList.toggle("nav-open");
     navToggle.setAttribute("aria-expanded", String(isOpen));
-    navToggle.setAttribute("aria-label", isOpen ? "Navigation schließen" : "Navigation öffnen");
+    navToggle.setAttribute("aria-label", isOpen ? text.closeNav : text.openNav);
   });
 }
 
@@ -36,7 +51,7 @@ navLinks.forEach((link) => {
   link.addEventListener("click", () => {
     body.classList.remove("nav-open");
     navToggle?.setAttribute("aria-expanded", "false");
-    navToggle?.setAttribute("aria-label", "Navigation öffnen");
+    navToggle?.setAttribute("aria-label", text.openNav);
   });
 });
 
@@ -73,10 +88,10 @@ if (contactForm) {
     const name = data.get("Name") || "";
     const email = data.get("E-Mail") || "";
     const message = data.get("Nachricht") || "";
-    const subject = `Kontaktanfrage von ${name}`;
+    const subject = `${text.subject} ${name}`;
     const body = [
       `Name: ${name}`,
-      `E-Mail: ${email}`,
+      `${text.email}: ${email}`,
       "",
       String(message)
     ].join("\n");
@@ -84,7 +99,7 @@ if (contactForm) {
     window.location.href = `mailto:mail@passer-web.de?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
     if (formStatus) {
-      formStatus.textContent = "Dein E-Mail-Programm wird geöffnet.";
+      formStatus.textContent = text.status;
     }
   });
 }
