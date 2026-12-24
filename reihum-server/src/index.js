@@ -13,6 +13,9 @@ export default {
     const cors = { "Access-Control-Allow-Origin": origin, Vary: "Origin" };
     if (req.method === "OPTIONS") return new Response(null, { headers: { ...cors, "Access-Control-Allow-Methods": "POST" } });
     if (req.method === "POST" && url.pathname === "/rooms") {
+      // Räume eröffnen darf nur, wer den Schlüssel aus der geschützten Seite hat.
+      const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode((await req.text()).slice(0, 200)));
+      if ([...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("") !== env.CREATE_HASH) return new Response("Nicht erlaubt", { status: 403, headers: cors });
       for (let i = 0; i < 5; i++) {
         const c = code();
         if (await env.ROOMS.get(env.ROOMS.idFromName(c)).create(c)) return Response.json({ code: c }, { headers: cors });

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#32152a">
+<title>Werwolf</title>
+<style>
+@font-face{font-family:"Lilita One";src:url(lilita.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Nunito;font-weight:200 1000;src:url(nunito.woff2) format("woff2");font-display:swap}
+:root{color-scheme:dark;--sky:#ffc629;--ink:#32152a;--soil:#4a2038;--cream:#fff6dc;--pink:#ff4775}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--ink);color:var(--cream);font:700 17px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip}
+main{min-height:100%;max-width:600px;margin:auto;padding:14px 20px 28px;display:flex;flex-direction:column}
+h1,h2,.big{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance;overflow-wrap:anywhere}
+h1{font-size:44px}h2{font-size:34px}.big{font-size:clamp(32px,9.5vw,46px)}
+h3{font-size:18px;margin:22px 0 10px}
+p{margin:0}a{color:inherit}
+button,input{font:inherit;color:inherit}
+button{min-height:48px;border:0;border-radius:16px;padding:10px 18px;cursor:pointer;background:var(--cream);color:var(--ink);touch-action:manipulation}
+button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid var(--pink);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.main{background:var(--pink);font-weight:800;font-size:19px;min-height:58px;width:100%}
+.chip{background:var(--soil);color:var(--cream)}
+.chip[aria-pressed=true]{background:var(--sky);color:var(--ink)}
+input{width:100%;min-height:52px;border:0;border-radius:16px;padding:10px 16px;background:var(--cream);color:var(--ink);font-size:18px}
+form{display:grid;gap:12px;margin-top:20px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px;min-height:48px}
+.top div{display:flex;gap:8px}
+.fill{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding-block:16px}
+.col{flex:1;display:grid;gap:14px;align-content:start}
+.card{width:100%;min-height:190px;border-radius:28px;background:var(--sky);color:var(--ink);padding:24px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.list li{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--soil);border-radius:16px;padding:4px 6px 4px 16px;min-height:52px}
+.list .off{color:#d9b9cb}
+.list button{background:none;color:var(--cream);font-size:22px;padding:0;width:48px}
+.list span{padding-right:10px}
+.end{margin-top:22px;display:grid;gap:10px}
+.clock{font:400 54px/1 "Lilita One",sans-serif;color:var(--sky);font-variant-numeric:tabular-nums;text-align:center}
+.qr{background:#fff;border-radius:24px;padding:14px;width:min(62vw,250px);margin:auto}
+.qr svg{display:block;width:100%;height:auto}
+.code{font:400 54px/1 "Lilita One",sans-serif;letter-spacing:.08em;text-align:center;color:var(--sky)}
+.note{font-size:15px}
+.err{color:#ffb3c6;min-height:1.45em}
+#net{position:fixed;inset:auto 0 0;background:var(--sky);color:var(--ink);text-align:center;padding:10px 16px}
+details{margin-top:28px;font-size:15px;font-weight:600}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+details p{margin-bottom:10px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<p id="net" role="status" hidden>Verbindung weg. Ich verbinde neu …</p>
+<script src="qrcode.js"></script>
+<script>
+{
+const SERVER = "https://reihum.rywk789ynk.workers.dev";
+const app = document.getElementById("app"), net = document.getElementById("net");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+const mem = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+const ROLE = { wolf: ["Werwolf", "Einigt euch nachts auf ein Opfer."], seer: ["Seherin", "Du prüfst jede Nacht eine Person."], witch: ["Hexe", "Du hast einen Heiltrank und einen Gifttrank."], hunter: ["Jäger", "Stirbst du, nimmst du jemanden mit."], vil: ["Dorfbewohner", "Finde tagsüber die Werwölfe."] };
+const readCode = () => { const c = decodeURIComponent(location.hash.slice(1)).toUpperCase(); return /^[A-Z2-9]{5}$/.test(c) ? c : ""; };
+let code = readCode(), s = null, ws = null, ends = 0, err = "", gone = "", peek = false, tries = 0, timer = 0, beat = 0, joining = false;
+let voice = null, spoken = 0, utt = null, wake = null;
+const key = () => "raum-" + code;
+
+const send = (o) => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); };
+function connect(name) {
+  clearTimeout(timer); clearInterval(beat);
+  if (ws) { ws.onclose = null; ws.close(); }
+  const w = ws = new WebSocket(`${SERVER.replace(/^http/, "ws")}/rooms/${code}`);
+  w.onopen = () => { tries = 0; send({ t: "join", name, token: mem.get(key()) || undefined }); beat = setInterval(() => w.readyState === 1 && w.send("ping"), 25000); };
+  w.onmessage = (e) => {
+    if (e.data === "pong") return;
+    const m = JSON.parse(e.data);
+    if (m.t === "welcome") { mem.set(key(), m.token); mem.set("raum-name", name || mem.get("raum-name") || ""); joining = false; }
+    else if (m.t === "error") {
+      err = m.text; joining = false;
+      if (m.code === "gone" || m.code === "left") { gone = m.text; s = null; mem.set(key(), null); }
+      if (!s) { mem.set(key(), null); w.onclose = null; w.close(); net.hidden = true; }
+      draw();
+    } else if (m.t === "state") {
+      const fresh = !s || s.say.id !== m.say.id, was = s;
+      if (!was || was.phase !== m.phase || was.night !== m.night) { peek = false; scrollTo(0, 0); }
+      if (!was) { if (voice === null) voice = m.you.host; if (m.phase !== "lobby" && !m.paused) spoken = m.say.id; }
+      s = m; err = fresh ? "" : err; ends = Date.now() + m.left; net.hidden = true;
+      draw(); narrate(was); awake();
+    }
+  };
+  w.onclose = () => {
+    clearInterval(beat);
+    if (gone) return;
+    if (!s && !mem.get(key())) { joining = false; err = "Keine Verbindung. Prüfe dein Internet und versuch es noch einmal."; return draw(); }
+    net.hidden = false;
+    timer = setTimeout(() => connect(), Math.min(8000, 500 * 2 ** tries++));
+  };
+}
+// Der Server schickt den Text, vorgelesen wird nur auf Geräten mit eingeschaltetem Ton.
+function speak(text) {
+  try {
+    speechSynthesis.cancel();
+    utt = new SpeechSynthesisUtterance(text); utt.lang = "de-DE"; utt.rate = .95; utt.pitch = .9;
+    const de = speechSynthesis.getVoices().filter((v) => /^de/i.test(v.lang));
+    const v = de.find((v) => /premium|enhanced|erweitert|natural|neural|siri|google/i.test(v.name)) || de[0];
+    if (v) utt.voice = v;
+    speechSynthesis.speak(utt);
+  } catch {}
+}
+function narrate(was) {
+  if (!voice || s.phase === "lobby") return;
+  if (s.paused) { if (!was?.paused) try { speechSynthesis.cancel(); } catch {} return; }
+  if (spoken === s.say.id && !was?.paused) return;
+  spoken = s.say.id;
+  speak(s.say.text);
+}
+async function awake() { try { if (!wake || wake.released) wake = await navigator.wakeLock.request("screen"); } catch {} }
+
+const left = () => s.paused ? s.left : Math.max(0, ends - Date.now());
+const cap = () => ["day"].includes(s.phase) ? s.minutes * 60 : 90;
+const time = () => { const n = Math.min(cap(), Math.ceil(left() / 1000)); return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0"); };
+const clock = () => `<div class="clock" id="clock" role="timer">${time()}</div>`;
+const nm = (id) => esc(s.players.find((p) => p.id === id)?.name);
+const btn = (a, t, o = {}) => `<button id="${o.id || "b-" + a + (o.v ?? "")}" class="${o.c ?? "main"}" data-a="${a}" ${o.v !== undefined ? `data-v="${esc(o.v)}"` : ""} ${o.on !== undefined ? `aria-pressed="${o.on}"` : ""} ${o.off ? "disabled" : ""}>${t}</button>`;
+const picks = (sel) => `<div class="names">${s.targets.map((id) => btn("pick", nm(id), { c: "chip", v: id, on: sel === id })).join("")}</div>`;
+const top = () => `<div class="top"><div>${s.you.role && s.phase !== "end" && s.phase !== "roles" ? btn("peek", peek ? "Verdecken" : "Meine Rolle", { c: "chip" }) : ""}</div><div>${btn("voice", voice ? "Ton an" : "Ton aus", { c: "chip", on: !!voice })}${s.you.host && !["end", "roles"].includes(s.phase) || s.paused && s.you.host ? btn("pause", s.paused ? "Weiter" : "Pause", { c: "chip" }) : ""}</div></div>`;
+const hostGone = () => { const h = s.players.find((p) => p.host); return h && !h.online && !s.you.host ? `<p class="note" style="margin-top:18px">${esc(h.name)} ist nicht verbunden.</p>${btn("claim", "Leitung übernehmen", { c: "chip" })}` : ""; };
+const legal = `<details><summary>Datenschutz</summary><p>Für das Spiel werden dein eingegebener Name, dein Spielstand und technisch nötige Verbindungsdaten wie die IP-Adresse über den Dienst Cloudflare Workers der Cloudflare, Inc. (USA) verarbeitet, damit alle Geräte denselben Stand sehen. Ein Fantasiename genügt.</p><p>Der Raum mit Namen und Spielstand wird spätestens drei Stunden nach der letzten Aktion gelöscht. Dein Gerät merkt sich deinen Namen und einen Schlüssel, damit du nach einer Unterbrechung weiterspielen kannst.</p><p>Verantwortlich: Lukas Passer, <a href="/#impressum">Impressum</a>, <a href="/#privacy">allgemeine Datenschutzhinweise</a>.</p></details>`;
+
+function screen() {
+  if (gone) return `<div class="fill"><h2>Raum geschlossen</h2><p>${esc(gone)}</p>${btn("home", "Anderem Raum beitreten")}</div>`;
+  if (!s && mem.get(key()) && code && !err) return `<div class="fill"><h2>Verbinde …</h2></div>`;
+  if (!s) return `<h1 style="margin-top:26px">Werwolf</h1><form id="f">${code ? `<p>Raum ${code}</p>` : `<label for="c">Raumcode</label><input id="c" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false">`}<label for="n">Dein Name</label><input id="n" maxlength="16" autocomplete="off" value="${esc(mem.get("raum-name") || "")}"><button class="main" id="go" ${joining ? "disabled" : ""}>${joining ? "Verbinde …" : "Mitspielen"}</button><p class="err" role="alert">${esc(err)}</p></form>${legal}`;
+  if (s.phase === "lobby") return lobby();
+  let h = top();
+  if (s.paused) return h + `<div class="fill"><h2 class="big">Pause</h2><p>${s.you.host ? "Tippe oben auf „Weiter“, wenn alle bereit sind." : "Gleich geht es weiter."}</p>${hostGone()}</div>`;
+  if (peek) return h + `<div class="fill"><div class="card"><p>Deine Rolle</p><p class="big">${ROLE[s.you.role][0]}</p><p>${ROLE[s.you.role][1]}</p></div>${pack()}</div>`;
+  return h + (P[s.phase] || (() => ""))() + hostGone();
+}
+const pack = () => { const w = s.players.filter((p) => p.role === "wolf" && p.id !== s.you.id); return s.you.role === "wolf" && w.length ? `<p>Mit dir im Rudel: ${w.map((p) => esc(p.name)).join(", ")}</p>` : ""; };
+const asleep = (t) => `<div class="fill"><h2 class="big">${s.you.alive ? "Augen zu" : "Du bist tot"}</h2><p>${t}</p></div>`;
+const lobby = () => {
+  const url = location.origin + location.pathname + "#" + code, q = qrcode(0, "M"); q.addData(url); q.make();
+  const n = s.players.length, S = s.settings, H = s.you.host;
+  return `<div class="top"><h2>Werwolf</h2><div>${btn("voice", voice ? "Ton an" : "Ton aus", { c: "chip", on: !!voice })}</div></div>
+  <div class="qr" role="img" aria-label="QR-Code zum Beitreten">${q.createSvgTag({ scalable: true, margin: 0 })}</div><p class="code" style="margin-top:16px">${code}</p><p style="text-align:center;margin-top:8px">QR-Code scannen oder Link schicken</p>
+  <div class="row" style="justify-content:center;margin-top:12px">${btn("copy", "Link kopieren", { c: "chip" })}${H ? btn("test", "Stimme testen", { c: "chip" }) : ""}</div>
+  <h3>${n === 1 ? "1 Person" : n + " Leute"} im Raum</h3><ul class="list">${s.players.map((p) => `<li><b class="${p.online ? "" : "off"}">${esc(p.name)}${p.id === s.you.id ? " (du)" : ""}</b><span>${p.online ? (p.host ? "Leitung" : "") : "getrennt"}</span>${H && p.id !== s.you.id ? btn("kick", "×", { c: "", v: p.id }).replace("<button", `<button aria-label="${esc(p.name)} entfernen"`) : ""}</li>`).join("")}</ul>
+  ${H ? `<h3>Werwölfe</h3><div class="row">${[1, 2, 3, 4, 5].filter((x) => x <= s.maxWolves).map((x) => btn("wolves", x, { c: "chip", v: x, on: Math.min(S.wolves, s.maxWolves) === x })).join("")}</div>
+  <h3>Sonderrollen</h3><div class="row">${["seer", "witch", "hunter"].map((k) => btn("role", ROLE[k][0], { c: "chip", v: k, on: S.roles.includes(k) })).join("")}</div>
+  <h3>Diskussionszeit</h3><div class="row">${[2, 4, 6].map((x) => btn("min", x + " Min.", { c: "chip", v: x, on: S.minutes === x })).join("")}</div>
+  <p class="note" style="margin-top:18px">Der Erzähler spricht auf jedem Gerät, bei dem oben „Ton an“ steht. Am besten nur auf einem, laut gestellt in der Mitte.</p>
+  <div class="end">${btn("start", n < 5 ? `Noch ${5 - n} ${n === 4 ? "Person" : "Leute"} nötig` : "Spiel starten", { off: n < 5 })}<p class="err" role="alert">${esc(err)}</p></div>` : `<p style="margin-top:22px;text-align:center">Warte, bis ${esc(s.players.find((p) => p.host)?.name)} das Spiel startet.</p>${hostGone()}<div class="end">${btn("leave", "Raum verlassen", { c: "chip" })}</div>`}${legal}`;
+};
+const P = {
+  roles: () => s.you.ready ? `<div class="fill"><h2>Gemerkt</h2><p>Warte auf die anderen.</p>${clock()}</div>` : peekCard(),
+  sleep: () => asleep(esc(s.say.text)),
+  rest: () => asleep(s.you.alive ? "Bleib ruhig, bis du aufgerufen wirst." : "Schau zu und verrate nichts."),
+  task: () => {
+    if (!s.task) return asleep(s.you.alive ? "Bleib ruhig, bis du aufgerufen wirst." : "Schau zu und verrate nichts.");
+    if (s.task === "seer") return `<div class="col"><h2>Seherin</h2>${s.checked ? `<div class="card"><p>${nm(s.checked.id)}</p><p class="big">${s.checked.wolf ? "Ist ein Werwolf" : "Ist kein Werwolf"}</p></div>` : `<p>Wessen wahres Gesicht möchtest du sehen? Du hast nur einen Versuch.</p>${picks()}`}</div>${clock()}<div class="end">${s.checked ? btn("done", "Fertig") : ""}</div>`;
+    if (s.task === "wolf") { const o = Object.entries(s.picks).filter(([id]) => id !== s.you.id); return `<div class="col"><h2>Werwölfe</h2><p>${Object.keys(s.picks).length || o.length ? "Ihr müsst alle dieselbe Person wählen." : "Wählt gemeinsam euer Opfer."}</p>${picks(s.picks[s.you.id])}${o.map(([a, b]) => `<p>${nm(a)} will ${nm(b)}.</p>`).join("")}</div>${clock()}`; }
+    return `<div class="col"><h2>Hexe</h2><p>${s.victim ? `Opfer der Nacht: ${nm(s.victim)}` : "Die Werwölfe haben niemanden gewählt."}</p>${s.victim && s.heal ? `<h3 style="margin:0">Heiltrank</h3><div class="row">${btn("save", nm(s.victim) + " retten", { c: "chip", on: s.save })}</div>` : s.heal ? "" : "<p>Der Heiltrank ist verbraucht.</p>"}${s.poison ? `<h3 style="margin:0">Gifttrank, wenn du möchtest</h3>${picks(s.pick)}` : "<p>Der Gifttrank ist verbraucht.</p>"}</div>${clock()}<div class="end">${btn("done", "Fertig")}</div>`;
+  },
+  dead: () => `${s.dead.length ? s.dead.map((id) => `<div class="card"><p>Gestorben:</p><p class="big">${nm(id)}</p><p>${ROLE[s.players.find((p) => p.id === id).role][0]}</p></div>`).join("") : `<div class="card"><p class="big">Niemand ist gestorben</p></div>`}`,
+  news: () => `<div class="col">${P.dead()}</div>`,
+  hunter: () => `<div class="col">${P.dead()}${s.targets.length ? `<h3 style="margin:0">Dein letzter Schuss: Wen nimmst du mit?</h3>${picks()}` : "<p>Der Jäger zielt …</p>"}</div>${clock()}`,
+  day: () => `<div class="fill"><h2>Wer ist verdächtig?</h2><p>${s.you.alive ? `Noch ${s.players.filter((p) => p.alive).length} Leute leben.` : "Du bist tot. Hör zu und verrate nichts."}</p>${clock()}</div>${s.you.host ? btn("skip", "Jetzt abstimmen") : ""}`,
+  vote: () => { const a = s.players.filter((p) => p.alive).length; return s.you.alive ? `<div class="col"><h2>Wen verurteilst du?</h2><p>Deine Stimme ist geheim. Du kannst sie ändern, bis alle gewählt haben.</p>${picks(s.pick)}${btn("pick", "Niemand", { c: "chip", v: "none", on: s.pick === "none" })}<p>${s.voted} von ${a} haben abgestimmt.</p></div>${clock()}` : `<div class="fill"><h2>Das Dorf stimmt ab</h2><p>${s.voted} von ${a} haben abgestimmt.</p>${clock()}</div>`; },
+  end: () => `<div class="col"><div class="card"><p class="big">${{ wolf: "Die Werwölfe gewinnen", vil: "Das Dorf gewinnt", none: "Niemand überlebt" }[s.win]}</p></div><ul class="list">${s.players.map((p) => `<li><b>${esc(p.name)}</b><span>${ROLE[p.role][0]}</span></li>`).join("")}</ul></div><div class="end">${s.you.host ? btn("lobby", "Neue Runde") : "<p style=\"text-align:center\">Die Leitung startet die nächste Runde.</p>"}</div>`,
+};
+const peekCard = () => peek ? `<div class="fill"><div class="card" style="min-height:300px"><p>Deine Rolle</p><p class="big">${ROLE[s.you.role][0]}</p><p>${ROLE[s.you.role][1]}</p></div>${pack()}</div>${btn("ready", "Gemerkt, verdecken")}` : `<div class="fill"><h2 class="big">Deine Rolle ist da</h2><p>Pass auf, dass niemand mitliest.</p>${clock()}</div>${btn("peek", "Rolle aufdecken")}`;
+
+function draw() {
+  const f = document.activeElement?.id, v = document.getElementById("n")?.value, c = document.getElementById("c")?.value;
+  app.innerHTML = screen();
+  if (!s) { if (v !== undefined && document.getElementById("n")) document.getElementById("n").value = v; if (c && document.getElementById("c")) document.getElementById("c").value = c; }
+  if (f) document.getElementById(f)?.focus({ preventScroll: true });
+}
+const A = {
+  peek() { peek = !peek; }, ready() { peek = false; send({ t: "ready" }); }, pick(v) { send({ t: "pick", id: v }); }, save() { send({ t: "save" }); }, done() { send({ t: "done" }); },
+  start() { err = ""; if (voice) speak("Los geht’s."); send({ t: "start" }); }, kick(v) { send({ t: "kick", id: v }); }, wolves(v) { send({ t: "settings", wolves: +v }); }, min(v) { send({ t: "settings", minutes: +v }); },
+  role(v) { const r = s.settings.roles; send({ t: "settings", roles: r.includes(v) ? r.filter((x) => x !== v) : [...r, v] }); },
+  pause() { send({ t: s.paused ? "resume" : "pause" }); }, skip() { send({ t: "skip" }); }, lobby() { send({ t: "lobby" }); }, leave() { send({ t: "leave" }); }, claim() { send({ t: "claim" }); },
+  voice() { voice = !voice; if (!voice) try { speechSynthesis.cancel(); } catch {} else speak(s.phase === "lobby" ? "Der Erzähler spricht auf diesem Gerät." : s.say.text); if (voice) spoken = s.say.id; },
+  test() { speak("Willkommen im Dorf. Ich führe euch durch die Nacht. Könnt ihr mich alle gut hören?"); },
+  async copy() { const b = document.getElementById("b-copy"); try { await navigator.clipboard.writeText(location.origin + location.pathname + "#" + code); b.textContent = "Kopiert"; } catch { b.textContent = "Raumcode: " + code; } },
+  home() { history.replaceState(null, "", location.pathname); code = ""; gone = err = ""; },
+};
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (!b || b.disabled) return; A[b.dataset.a](b.dataset.v); if (b.dataset.a !== "copy") draw(); });
+document.addEventListener("submit", (e) => {
+  e.preventDefault(); err = "";
+  const n = document.getElementById("n").value.trim(), c = document.getElementById("c")?.value.trim().toUpperCase();
+  if (c !== undefined && !/^[A-Z2-9]{5}$/.test(c)) { err = "Der Raumcode hat fünf Zeichen."; return draw(); }
+  if (!n) { err = "Bitte gib einen Namen ein."; return draw(); }
+  if (c) { code = c; history.replaceState(null, "", "#" + c); }
+  joining = true; draw(); connect(n);
+});
+addEventListener("hashchange", () => location.reload());
+document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible" || !s || gone) return; awake(); if (ws?.readyState !== 1) { tries = 0; connect(); } });
+setInterval(() => { const c = document.getElementById("clock"); if (c && s) c.textContent = time(); }, 250);
+try { speechSynthesis.getVoices(); } catch {}
+draw();
+if (code && mem.get(key())) connect();
+}
+</script>
+</body>
+</html>
