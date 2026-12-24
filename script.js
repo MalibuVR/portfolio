@@ -11,7 +11,9 @@ if (year) {
   year.textContent = new Date().getFullYear();
 }
 
-if (intro) {
+if (intro && window.location.hash) {
+  intro.remove();
+} else if (intro) {
   body.classList.add("intro-active");
 
   const introDuration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 500 : 1500;
@@ -26,7 +28,7 @@ if (navToggle) {
   navToggle.addEventListener("click", () => {
     const isOpen = body.classList.toggle("nav-open");
     navToggle.setAttribute("aria-expanded", String(isOpen));
-    navToggle.setAttribute("aria-label", isOpen ? "Navigation schliessen" : "Navigation oeffnen");
+    navToggle.setAttribute("aria-label", isOpen ? "Navigation schließen" : "Navigation öffnen");
   });
 }
 
@@ -34,8 +36,15 @@ navLinks.forEach((link) => {
   link.addEventListener("click", () => {
     body.classList.remove("nav-open");
     navToggle?.setAttribute("aria-expanded", "false");
-    navToggle?.setAttribute("aria-label", "Navigation oeffnen");
+    navToggle?.setAttribute("aria-label", "Navigation öffnen");
   });
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && body.classList.contains("nav-open")) {
+    navToggle?.click();
+    navToggle?.focus();
+  }
 });
 
 if ("IntersectionObserver" in window) {
@@ -48,7 +57,7 @@ if ("IntersectionObserver" in window) {
         }
       });
     },
-    { threshold: 0.16 }
+    { threshold: 0.05 }
   );
 
   revealItems.forEach((item) => observer.observe(item));
