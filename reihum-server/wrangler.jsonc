@@ -4,5 +4,5 @@
   "compatibility_date": "2026-11-01",
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
-  "vars": { "ORIGINS": "https://www.passer-web.de,https://passer-web.de" }
+  "vars": { "ORIGINS": "https://www.passer-web.de,https://passer-web.de", "CREATE_HASH": "22cf1fa48df9efc4ea01cf0939e43aedaf0cb79fe93b175f93633ac9de7e09f8" }
 }
