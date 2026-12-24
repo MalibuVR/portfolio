@@ -139,31 +139,30 @@
           </ul>
         </div>
 
-        <div class="broadcast-visual" role="img" aria-label="Abstract broadcast gallery with monitor wall and replay controller">
+        <div class="broadcast-visual" role="group" aria-label="Interactive replay desk" data-replay-desk>
           <div class="monitor-wall">
-            <div class="monitor is-live">
-              <span>LIVE</span>
-            </div>
-            <div class="monitor is-replay">
-              <span>REPLAY A</span>
-            </div>
-            <div class="monitor is-program">
-              <span>PGM</span>
-            </div>
-            <div class="monitor is-preview">
-              <span>PREVIEW</span>
-            </div>
+            <div class="monitor is-live" data-screen="live"><span>LIVE</span></div>
+            <div class="monitor is-replay" data-screen="replay"><span>REPLAY A</span></div>
+            <div class="monitor is-program" data-screen="program"><span>PGM</span></div>
+            <div class="monitor is-preview" data-screen="preview"><span>PREVIEW</span></div>
           </div>
           <div class="replay-desk">
-            <div class="jog-wheel" aria-hidden="true"></div>
-            <div class="desk-controls" aria-hidden="true">
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
+            <p class="desk-status"><strong data-air>Live on air</strong><span data-offset></span></p>
+            <div class="jog-wheel" data-wheel role="slider" tabindex="0" aria-label="Jog wheel: scrub the replay back and forth" aria-valuemin="-1000" aria-valuemax="0" aria-valuenow="0"></div>
+            <div class="desk-keys">
+              <button type="button" data-goal>Last goal</button>
+              <button type="button" data-play>Play</button>
+              <button type="button" class="key-take" data-take>Take to air</button>
             </div>
+            <div class="desk-speeds" role="group" aria-label="Speed">
+              <button type="button" data-speed="0.33" aria-pressed="false">33%</button>
+              <button type="button" data-speed="0.5" aria-pressed="true">50%</button>
+              <button type="button" data-speed="1" aria-pressed="false">100%</button>
+            </div>
+          </div>
+          <div class="desk-hint">
+            <p>Turn the jog wheel, pick a slow-mo speed and take the replay to air.</p>
+            <button type="button" data-freeze>Pause animation</button>
           </div>
         </div>
       </section>
@@ -207,6 +206,7 @@
               EVS workflows for slow motion, highlight clips, quick replays and
               dependable operation in live sport and event galleries.
             </p>
+            <a class="card-link" href="#contact" data-request="EVS / Replay">Enquire about this</a>
           </article>
           <article class="service-card">
             <span class="card-index">02</span>
@@ -215,6 +215,7 @@
               Clear visual language, well-timed calls and calm leadership in
               fast-moving live productions.
             </p>
+            <a class="card-link" href="#contact" data-request="Bildregie">Enquire about this</a>
           </article>
           <article class="service-card">
             <span class="card-index">03</span>
@@ -223,6 +224,7 @@
               Inserts, scores, lower thirds and on-air graphics, with a sharp
               focus on timing and legibility.
             </p>
+            <a class="card-link" href="#contact" data-request="Grafik">Enquire about this</a>
           </article>
           <article class="service-card">
             <span class="card-index">04</span>
@@ -231,6 +233,7 @@
               Coordinating running orders, signal paths, roles and show logic
               before the first take.
             </p>
+            <a class="card-link" href="#contact" data-request="Vorbereitung">Enquire about this</a>
           </article>
         </div>
       </section>
@@ -362,9 +365,22 @@
               <label for="email">Email</label>
               <input type="email" id="email" name="E-Mail" autocomplete="email" required>
             </div>
+            <fieldset class="form-chips">
+              <legend>Position</legend>
+              <div>
+                <label><input type="checkbox" name="Position" value="EVS / Replay"><span>EVS / Replay</span></label>
+                <label><input type="checkbox" name="Position" value="Bildregie"><span>Directing</span></label>
+                <label><input type="checkbox" name="Position" value="Grafik"><span>Graphics</span></label>
+                <label><input type="checkbox" name="Position" value="Vorbereitung"><span>Planning</span></label>
+              </div>
+            </fieldset>
+            <div class="form-group">
+              <label for="date">Production day</label>
+              <input type="date" id="date" name="Datum">
+            </div>
             <div class="form-group">
               <label for="message">Message</label>
-              <textarea id="message" name="Nachricht" rows="5" placeholder="Production, date, location and position" required></textarea>
+              <textarea id="message" name="Nachricht" rows="5" placeholder="Production, location and times" required></textarea>
             </div>
             <button class="button button-primary" type="submit">Send enquiry</button>
             <p class="contact-note">
@@ -456,5 +472,6 @@
     </footer>
 
     <script src="../script.js"></script>
+    <script src="../replay.js"></script>
   </body>
 </html>
