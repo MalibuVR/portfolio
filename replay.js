@@ -1,4 +1,4 @@
-// Interaktives Replay-Pult im Startbereich und Slomo-Challenge.
+// Interaktives Replay-Pult im Startbereich.
 // Die Spielszenen sind reine Funktionen der Zeit. Dadurch lässt sich jeder
 // Moment beliebig vor- und zurückspulen, ohne etwas aufzuzeichnen.
 (() => {
@@ -10,26 +10,12 @@
     ? {
         play: "Play", pause: "Pause", take: "Take to air", back: "Back to live",
         stop: "Pause animation", go: "Resume animation",
-        live: "Live on air", replay: "Replay on air", behind: (s) => `${num(s, 2)} s behind live`,
-        start: "Start", mark: "Mark now!", next: "Next attack", again: "Play again",
-        ready: "Watch the puck", missed: "Missed", exact: "Frame-perfect!",
-        late: (n) => `${n} ${n === 1 ? "frame" : "frames"} late`,
-        early: (n) => `${n} ${n === 1 ? "frame" : "frames"} early`,
-        round: (n) => `Attack ${n} of 3`,
-        total: (a) => `Average deviation: ${num(a, 1)} frames.`,
-        verdict: [[3, "Ready for air. You could sit at the desk."], [7, "Strong timing. The director is happy."], [15, "Solid. Another shift and it will be spot on."], [Infinity, "Good thing the desk has a jog wheel."]]
+        live: "Live on air", replay: "Replay on air", behind: (s) => `${num(s, 2)} s behind live`
       }
     : {
         play: "Abspielen", pause: "Pause", take: "Auf Sendung", back: "Zurück zu Live",
         stop: "Animation anhalten", go: "Animation fortsetzen",
-        live: "Live auf Sendung", replay: "Replay auf Sendung", behind: (s) => `${num(s, 2)} s hinter Live`,
-        start: "Start", mark: "Jetzt markieren!", next: "Nächster Angriff", again: "Nochmal spielen",
-        ready: "Achte auf den Puck", missed: "Verpasst", exact: "Bildgenau!",
-        late: (n) => `${n} ${n === 1 ? "Bild" : "Bilder"} zu spät`,
-        early: (n) => `${n} ${n === 1 ? "Bild" : "Bilder"} zu früh`,
-        round: (n) => `Angriff ${n} von 3`,
-        total: (a) => `Durchschnittliche Abweichung: ${num(a, 1)} Bilder.`,
-        verdict: [[3, "Sendereif. Du könntest am Pult sitzen."], [7, "Starkes Timing. Die Regie ist zufrieden."], [15, "Solide. Noch eine Schicht, dann sitzt es."], [Infinity, "Gut, dass es am Pult ein Jog-Rad gibt."]]
+        live: "Live auf Sendung", replay: "Replay auf Sendung", behind: (s) => `${num(s, 2)} s hinter Live`
       };
 
   // ---------- Spielszenen ----------
@@ -263,7 +249,7 @@
     let id = 0;
     let previous = 0;
     const loop = (now) => {
-      frame(Math.min(0.1, (now - previous) / 1000), now);
+      frame(Math.min(0.1, (now - previous) / 1000));
       previous = now;
       id = requestAnimationFrame(loop);
     };
@@ -430,120 +416,6 @@
     window.addEventListener("resize", () => {
       if (!running) update();
     });
-  }
-
-  // ---------- Slomo-Challenge ----------
-  const game = document.querySelector("[data-game]");
-  if (game && "IntersectionObserver" in window) {
-    const canvas = game.querySelector("canvas");
-    const button = game.querySelector("[data-game-button]");
-    const status = game.querySelector("[data-game-status]");
-    const message = game.querySelector("[data-game-message]");
-    const slots = [...game.querySelectorAll("[data-game-slot]")];
-    const LIMIT = 1.2;
-    let phase = "idle";
-    let round = 0;
-    let order = [0, 1, 2];
-    let lead = 0;
-    let started = 0;
-    let frozen = 3.6;
-    let results = [];
-    let drawn = "";
-
-    const describe = (n) => (n === null ? T.missed : n === 0 ? T.exact : n > 0 ? T.late(n) : T.early(-n));
-    const play = () => PLAYS[order[round]];
-    const begin = () => {
-      if (phase === "idle" || phase === "done") {
-        round = 0;
-        results = [];
-        order = [0, 1, 2].sort(() => Math.random() - 0.5);
-        slots.forEach((slot) => {
-          slot.textContent = "–";
-        });
-      } else {
-        round += 1;
-      }
-      lead = Math.random() * 1.4;
-      started = performance.now();
-      phase = "running";
-      button.textContent = T.mark;
-      status.textContent = T.round(round + 1);
-      message.textContent = T.ready;
-    };
-    const finish = (deviation, at) => {
-      results.push(deviation);
-      frozen = at;
-      slots[round].textContent = describe(deviation);
-      message.textContent = describe(deviation);
-      if (round < 2) {
-        phase = "between";
-        button.textContent = T.next;
-      } else {
-        phase = "done";
-        const average = results.reduce((sum, n) => sum + (n === null ? 60 : Math.min(60, Math.abs(n))), 0) / 3;
-        status.textContent = `${T.total(average)} ${T.verdict.find(([max]) => average <= max)[1]}`;
-        button.textContent = T.again;
-      }
-    };
-    const timeAt = (now) => lead + (now - started) / 1000;
-    const press = (stamp) => {
-      if (phase !== "running") {
-        begin();
-        return;
-      }
-      const t = timeAt(stamp);
-      if (t < lead + 0.4) return;
-      finish(Math.round((t - play().goal) * 50), t);
-    };
-    // Schon beim Drücken zählen, nicht erst beim Loslassen.
-    let pressed = false;
-    let keyed = false;
-    button.addEventListener("pointerdown", (event) => {
-      pressed = event.button === 0 && phase === "running";
-      if (!pressed) return;
-      press(event.timeStamp);
-    });
-    button.addEventListener("pointercancel", () => {
-      pressed = false;
-    });
-    button.addEventListener("click", (event) => {
-      if (pressed) {
-        pressed = false;
-        return;
-      }
-      press(event.timeStamp);
-    });
-    button.addEventListener("keydown", (event) => {
-      if ((event.key === " " || event.key === "Enter") && phase === "running") {
-        event.preventDefault();
-        if (event.repeat) return;
-        keyed = true;
-        press(event.timeStamp);
-      }
-    });
-    button.addEventListener("keyup", (event) => {
-      if (keyed) event.preventDefault();
-      keyed = false;
-    });
-    canvas.addEventListener("pointerdown", (event) => {
-      if (phase === "running") press(event.timeStamp);
-    });
-
-    whileVisible(game, (dt, now) => {
-      let t = frozen;
-      if (phase === "running") {
-        t = timeAt(now);
-        if (t > play().goal + LIMIT) {
-          finish(null, play().goal);
-          t = frozen;
-        }
-      }
-      const key = `${phase}${round}${t}${canvas.clientWidth}`;
-      if (key === drawn) return;
-      drawn = key;
-      drawScene(canvas, play(), clamp(t, 0, LENGTH));
-    });
-    button.textContent = T.start;
   }
 
   // ---------- Leistung anfragen ----------
