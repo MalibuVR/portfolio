@@ -1,5 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
-import { newRoom, byId, start, advance, action, view } from "./game.js";
+import * as wolf from "./game.js";
+import * as mole from "./mole.js";
+
+const { newRoom, byId } = wolf;
+const GAMES = { wolf, mole };
+const view = (r, p, now) => r.phase !== "lobby" ? GAMES[r.game].view(r, p, now) : { ...wolf.base(r, p, now, () => false), settings: r.settings, cats: mole.CATS, maxWolves: wolf.maxWolves(r.players.length), maxMoles: mole.maxMoles(r.players.length) };
+const advance = (r) => GAMES[r.game].advance(r);
 
 const ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const KEEP = 3 * 3600e3; // Räume verschwinden drei Stunden nach der letzten Aktion
@@ -18,7 +24,7 @@ export default {
       if ([...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("") !== env.CREATE_HASH) return new Response("Nicht erlaubt", { status: 403, headers: cors });
       for (let i = 0; i < 5; i++) {
         const c = code();
-        if (await env.ROOMS.get(env.ROOMS.idFromName(c)).create(c)) return Response.json({ code: c }, { headers: cors });
+        if (await env.ROOMS.get(env.ROOMS.idFromName(c)).create(c, url.searchParams.get("game"))) return Response.json({ code: c }, { headers: cors });
       }
       return new Response("Kein Raum frei", { status: 503, headers: cors });
     }
@@ -31,12 +37,16 @@ export default {
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    ctx.blockConcurrencyWhile(async () => { this.r = (await ctx.storage.get("room")) ?? null; });
+    ctx.blockConcurrencyWhile(async () => { 
+      const r = (await ctx.storage.get("room")) ?? null, n = newRoom("");
+      this.r = r && { ...n, ...r, settings: { ...n.settings, cats: [...mole.CATS], ...r.settings } };
+    });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
-  async create(c) {
+  async create(c, game) {
     if (this.r) return false;
-    this.r = newRoom(c);
+    this.r = newRoom(c, GAMES[game] ? game : "wolf");
+    this.r.settings.cats = [...mole.CATS];
     await this.commit();
     return true;
   }
@@ -111,25 +121,32 @@ export class Room extends DurableObject {
           if (Number.isInteger(m.wolves)) s.wolves = Math.min(5, Math.max(1, m.wolves));
           if ([2, 4, 6].includes(m.minutes)) s.minutes = m.minutes;
           if (Array.isArray(m.roles)) s.roles = ["seer", "witch", "hunter"].filter((k) => m.roles.includes(k));
+          if (Object.hasOwn(GAMES, m.game)) r.game = m.game;
+          if (Number.isInteger(m.moles)) s.moles = Math.min(3, Math.max(1, m.moles));
+          if (typeof m.hint === "boolean") s.hint = m.hint;
+          if (Array.isArray(m.cats)) { const c = mole.CATS.filter((k) => m.cats.includes(k)); if (c.length) s.cats = c; }
           return this.commit();
         }
+      }
+      if (r.phase === "lobby" || (r.phase === "end" && r.game === "mole")) {
         if (m.t === "start") {
           const off = r.players.filter((x) => !x.online);
           if (off.length) return fail(`Nicht verbunden: ${off.map((x) => x.name).join(", ")}. Entferne sie oder warte kurz.`);
-          const e = start(r);
+          const e = GAMES[r.game].start(r);
           return e ? fail(e) : this.commit();
         }
-      } else {
+      }
+      if (r.phase !== "lobby") {
         if (m.t === "pause" && r.until && !r.paused) { r.left = Math.max(1000, r.until - Date.now()); r.paused = true; return this.commit(); }
         if (m.t === "resume" && r.paused) { r.paused = false; r.until = Date.now() + r.left; return this.commit(); }
-        if (m.t === "skip" && r.phase === "day" && !r.paused) { advance(r); return this.commit(); }
+        if (m.t === "skip" && ["day", "talk"].includes(r.phase) && !r.paused) { advance(r); return this.commit(); }
         if (m.t === "lobby") {
-          this.r = Object.assign(newRoom(r.code), { host: r.host, settings: r.settings, sayId: r.sayId + 1, players: r.players.map(({ id, token, name, online }) => ({ id, token, name, online })) });
+          this.r = Object.assign(newRoom(r.code, r.game), { used: r.used, host: r.host, settings: r.settings, sayId: r.sayId + 1, players: r.players.map(({ id, token, name, online, score }) => ({ id, token, name, online, score })) });
           return this.commit();
         }
       }
     }
-    if (action(r, p, m)) return this.commit();
+    if (r.phase !== "lobby" && GAMES[r.game].action(r, p, m)) return this.commit();
   }
   remove(id) {
     const r = this.r;

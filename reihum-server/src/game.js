@@ -2,12 +2,12 @@
 export const TASK = 90;
 const NAMES = { wolf: "Werwolf", seer: "Seherin", witch: "Hexe", hunter: "Jäger", vil: "Dorfbewohner" };
 const SPECIAL = ["seer", "witch", "hunter"];
-const rnd = (n) => {
+export const rnd = (n) => {
   const max = Math.floor(2 ** 32 / n) * n, a = new Uint32Array(1);
   do crypto.getRandomValues(a); while (a[0] >= max);
   return a[0] % n;
 };
-const shuffle = (a) => {
+export const shuffle = (a) => {
   a = [...a];
   for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
@@ -17,14 +17,14 @@ const DAWN = ["Die Sonne geht auf. Alle öffnen die Augen.", "Der Hahn kräht. D
 const WAKE = { seer: "Seherin, wach auf. Wähle auf deinem Handy eine Person, deren wahres Gesicht du sehen möchtest.", wolf: "Werwölfe, wacht auf. Einigt euch auf euren Handys ohne ein Wort auf euer Opfer.", witch: "Hexe, wach auf. Dein Handy zeigt dir, was in dieser Nacht geschehen ist." };
 const REST = { seer: "Seherin, schlaf wieder ein.", wolf: "Werwölfe, schlaft wieder ein.", witch: "Hexe, schlaf wieder ein." };
 
-export const newRoom = (code) => ({ code, phase: "lobby", players: [], host: null, settings: { wolves: 1, roles: [...SPECIAL], minutes: 4 }, sayId: 0, say: "", until: 0, left: 0, paused: false });
+export const newRoom = (code, game = "wolf") => ({ code, game, used: [], phase: "lobby", players: [], host: null, settings: { wolves: 1, roles: [...SPECIAL], minutes: 4, moles: 1, hint: true, cats: [] }, sayId: 0, say: "", until: 0, left: 0, paused: false });
 export const byId = (r, id) => r.players.find((p) => p.id === id);
 export const alive = (r) => r.players.filter((p) => p.alive);
 export const maxWolves = (n) => Math.max(1, Math.floor((n - 1) / 3));
 const role = (r, k) => alive(r).find((p) => p.role === k);
 
 // Neue Ansage und Zeit: erst Vorlesezeit, dann die eigentliche Aufgabe.
-const enter = (r, phase, text, seconds) => {
+export const enter = (r, phase, text, seconds) => {
   Object.assign(r, { phase, say: text, paused: false, left: 0 });
   r.sayId++;
   r.duration = seconds === null ? 0 : (text.length * 0.075 + 1.5 + seconds) * 1000;
@@ -134,17 +134,19 @@ export function action(r, p, m) {
   if (m.t === "done" && mine && r.step !== "wolf") { advance(r); return true; }
   return false;
 }
-// Nur das, was diese Person wissen darf.
-export function view(r, p, now) {
-  const show = (x) => x === p || !x.alive || r.phase === "end" || (p.role === "wolf" && x.role === "wolf");
-  const v = {
-    t: "state", code: r.code, phase: r.phase, night: r.night, paused: r.paused, minutes: r.settings.minutes,
+// Gemeinsamer Teil jeder Ansicht; show entscheidet, wessen Rolle sichtbar ist.
+export function base(r, p, now, show) {
+  return {
+    t: "state", code: r.code, game: r.game, phase: r.phase, night: r.night, paused: r.paused, minutes: r.settings.minutes,
     say: { id: r.sayId, text: r.say },
     left: r.paused ? r.left : r.until ? Math.max(0, r.until - now) : 0,
     you: { id: p.id, name: p.name, role: p.role, alive: p.alive, ready: p.ready, host: r.host === p.id },
     players: r.players.map((x) => ({ id: x.id, name: x.name, online: x.online, host: r.host === x.id, alive: x.alive, role: r.phase !== "lobby" && show(x) ? x.role : undefined })),
   };
-  if (r.phase === "lobby") return { ...v, settings: r.settings, maxWolves: maxWolves(r.players.length) };
+}
+// Nur das, was diese Person wissen darf.
+export function view(r, p, now) {
+  const v = base(r, p, now, (x) => x === p || !x.alive || r.phase === "end" || (p.role === "wolf" && x.role === "wolf"));
   v.dead = r.dead;
   v.win = r.win;
   v.targets = targets(r, p).map((x) => x.id);
