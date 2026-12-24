@@ -5,8 +5,6 @@ const text = document.documentElement.lang === "en"
       closeNav: "Close navigation",
       subject: "Enquiry from",
       email: "Email",
-      position: "Position",
-      date: "Production day",
       status: "Opening your email app."
     }
   : {
@@ -14,8 +12,6 @@ const text = document.documentElement.lang === "en"
       closeNav: "Navigation schließen",
       subject: "Kontaktanfrage von",
       email: "E-Mail",
-      position: "Position",
-      date: "Produktionstag",
       status: "Dein E-Mail-Programm wird geöffnet."
     };
 const navToggle = document.querySelector(".nav-toggle");
@@ -96,12 +92,14 @@ if (contactForm) {
       .map((box) => box.nextElementSibling.textContent)
       .join(", ");
     const date = String(data.get("Datum") || "").split("-").reverse().join(".");
-    const subject = `${text.subject} ${name}`;
+    const positionLabel = contactForm.querySelector("legend").textContent.replace("?", "");
+    const dateLabel = contactForm.querySelector('label[for="date"]').textContent;
+    const subject = `${contactForm.dataset.subject || text.subject} ${name}`;
     const body = [
       `Name: ${name}`,
       `${text.email}: ${email}`,
-      ...(positions ? [`${text.position}: ${positions}`] : []),
-      ...(date ? [`${text.date}: ${date}`] : []),
+      ...(positions ? [`${positionLabel}: ${positions}`] : []),
+      ...(date ? [`${dateLabel}: ${date}`] : []),
       "",
       String(message)
     ].join("\n");
