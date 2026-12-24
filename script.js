@@ -14,7 +14,7 @@ if (year) {
 if (intro) {
   body.classList.add("intro-active");
 
-  const introDuration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1000 : 3400;
+  const introDuration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 500 : 1500;
 
   window.setTimeout(() => {
     intro.classList.add("is-hidden");
