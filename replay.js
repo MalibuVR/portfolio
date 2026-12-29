@@ -2,6 +2,7 @@
 // Die Spielszenen sind reine Funktionen der Zeit. Dadurch lässt sich jeder
 // Moment beliebig vor- und zurückspulen, ohne etwas aufzuzeichnen.
 (() => {
+  const base = document.currentScript.src;
   const en = document.documentElement.lang === "en";
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const num = (value, digits) =>
@@ -115,8 +116,8 @@
   const drawScene = (canvas, play, t) => {
     const ctx = canvas.getContext("2d");
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.round(canvas.clientWidth * ratio);
-    const h = Math.round(canvas.clientHeight * ratio);
+    const w = canvas.fixed ? canvas.fixed[0] : Math.round(canvas.clientWidth * ratio);
+    const h = canvas.fixed ? canvas.fixed[1] : Math.round(canvas.clientHeight * ratio);
     if (!w || !h) return;
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
@@ -312,7 +313,7 @@
       setText($("play"), playing ? T.pause : T.play);
       setText($("take"), onAir === "live" ? T.take : T.back);
       setText($("air"), onAir === "live" ? T.live : T.replay);
-      setText($("offset"), T.behind(live - head));
+      setText($("offset"), `${T.behind(live - head)} · ${Math.round(rate * 100)} %`);
       const state = `${rate}`;
       if (state !== shown) {
         shown = state;
@@ -352,7 +353,7 @@
     let angle = null;
     const angleOf = (event) => {
       const box = wheel.getBoundingClientRect();
-      return Math.atan2(event.clientY - box.top - box.height / 2, event.clientX - box.left - box.width / 2);
+      return Math.atan2((event.clientY - box.top) / box.height - 0.5, (event.clientX - box.left) / box.width - 0.5);
     };
     wheel.addEventListener("pointerdown", (event) => {
       wheel.setPointerCapture(event.pointerId);
@@ -413,8 +414,61 @@
     });
     setRunning(running);
     requestAnimationFrame(update);
+
+    // Schnittstelle für die 3D-Regie. Sie wird erst nachgeladen, wenn das Pult
+    // in die Nähe kommt. Ohne WebGL oder bei Datensparen bleibt diese Ansicht.
+    desk.replay = {
+      screens,
+      update,
+      state: () => ({ live, head, rate, playing, onAir, running, sinceGoal: live - lastGoal(live) }),
+      setRate: (value) => {
+        takeOver();
+        rate = value;
+        if (!running) update();
+      }
+    };
+    const canUse3d = () => {
+      if (navigator.connection?.saveData) return false;
+      try {
+        const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+        gl?.getExtension("WEBGL_lose_context")?.loseContext();
+        return Boolean(gl);
+      } catch {
+        return false;
+      }
+    };
+    const near = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        near.disconnect();
+        if (canUse3d() || location.hash === "#3d") {
+          import(new URL("studio3d.js", base)).then((module) => module.default(desk)).catch(() => {});
+        }
+      },
+      { rootMargin: "400px" }
+    );
+    const begin = () => near.observe(desk);
+    if (document.readyState === "complete") begin();
+    else window.addEventListener("load", begin, { once: true });
     window.addEventListener("resize", () => {
       if (!running) update();
+    });
+  }
+
+  // ---------- Karten neigen sich zum Mauszeiger ----------
+  if (!reduced && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    document.querySelectorAll(".service-card, .production-card, .logo-tile").forEach((card) => {
+      card.classList.add("tilt");
+      card.addEventListener("pointermove", (event) => {
+        const box = card.getBoundingClientRect();
+        const x = (event.clientX - box.left) / box.width - 0.5;
+        const y = (event.clientY - box.top) / box.height - 0.5;
+        const reach = Math.min(12, 2600 / box.width);
+        card.style.transform = `perspective(900px) rotateX(${-y * reach}deg) rotateY(${x * reach}deg) translateZ(10px)`;
+      });
+      card.addEventListener("pointerleave", () => {
+        card.style.transform = "";
+      });
     });
   }
 
